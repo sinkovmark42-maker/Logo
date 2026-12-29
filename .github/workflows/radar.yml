@@ -8,13 +8,19 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: radar-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash # включает pipefail: упавшие тесты не спрячутся за grep
+    working-directory: Radar
+
 jobs:
-  build:
+  ipa:
     runs-on: macos-26
-    timeout-minutes: 45
-    defaults:
-      run:
-        working-directory: Radar
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -33,6 +39,12 @@ jobs:
           name: Radar-ipa
           path: Radar/build/ipa/Radar.ipa
           if-no-files-found: error
+
+  tests:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
 
       - name: Тесты и снимки экрана в симуляторе
         run: |
