@@ -1,0 +1,57 @@
+name: Радар (iPhone)
+
+on:
+  push:
+    paths: ["Radar/**", ".github/workflows/radar.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: Radar
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Собрать IPA без подписи
+        run: |
+          xcodebuild -version
+          xcodebuild build -project Radar.xcodeproj -scheme Radar -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+          mkdir -p build/ipa/Payload
+          cp -R build/Build/Products/Release-iphoneos/Radar.app build/ipa/Payload/
+          plutil -p build/ipa/Payload/Radar.app/Info.plist
+          cd build/ipa && zip -qry Radar.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Radar-ipa
+          path: Radar/build/ipa/Radar.ipa
+          if-no-files-found: error
+
+      - name: Тесты и снимки экрана в симуляторе
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)['devices']
+          print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
+          xcrun simctl bootstatus "$UDID" -b
+          xcodebuild test -project Radar.xcodeproj -scheme Radar -destination "id=$UDID" \
+            -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO | grep -E "Test Case|error:|warning:|Executed|\*\*"
+          mkdir -p build/shots
+          xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/Radar.app
+          xcrun simctl launch "$UDID" com.radar.poisk -demo
+          sleep 14; xcrun simctl io "$UDID" screenshot build/shots/list.png
+          xcrun simctl terminate "$UDID" com.radar.poisk
+          xcrun simctl launch "$UDID" com.radar.poisk -demo -demoSearch
+          sleep 16; xcrun simctl io "$UDID" screenshot build/shots/search.png
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Radar-screenshots
+          path: Radar/build/shots
