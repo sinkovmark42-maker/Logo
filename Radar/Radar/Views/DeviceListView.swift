@@ -31,12 +31,12 @@ struct DeviceListView: View {
 
         return List {
             Section {
-                Toggle("Только устройства Apple", isOn: $onlyApple)
+                Toggle("Только похожие на Apple", isOn: $onlyApple)
                 Button {
                     scanner.identify(scanner.identifiable)
                 } label: {
                     HStack {
-                        Label(scanner.isIdentifying ? "Определяю модели…" : "Определить модели Apple",
+                        Label(scanner.isIdentifying ? "Определяю модели…" : "Определить модели",
                               systemImage: "questionmark.circle")
                         if scanner.isIdentifying {
                             Spacer()
@@ -46,7 +46,7 @@ struct DeviceListView: View {
                 }
                 .disabled(scanner.isIdentifying || scanner.identifiable.isEmpty)
             } footer: {
-                Text("iPhone обычно не сообщает своё имя и виден как «Устройство Apple». Кнопка спросит модель у каждого такого устройства рядом.")
+                Text("iPhone обычно не сообщает своё имя. Кнопка спросит модель у каждого безымянного устройства рядом. Если нужного нет, выключите фильтр.")
             }
 
             Section("Рядом: \(fresh.count)") {

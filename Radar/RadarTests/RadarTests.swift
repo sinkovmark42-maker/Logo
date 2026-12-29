@@ -90,6 +90,18 @@ final class RadarTests: XCTestCase {
         XCTAssertEqual(found.map(\.id), [new])
     }
 
+    func testLooksLikeApple() {
+        func check(_ name: String?, _ data: [UInt8]?, connectable: Bool, tx: Bool) -> Bool {
+            BluetoothScanner.looksLikeApple(name: name, manufacturer: data.map { Data($0) },
+                                            isConnectable: connectable, hasTxPower: tx)
+        }
+        XCTAssertTrue(check(nil, [0x4C, 0x00, 0x10], connectable: false, tx: false))
+        XCTAssertTrue(check(nil, nil, connectable: true, tx: true))
+        XCTAssertFalse(check(nil, nil, connectable: false, tx: false))
+        XCTAssertFalse(check(nil, [0x59, 0x00], connectable: true, tx: true))
+        XCTAssertFalse(check("MELK-OA10W", nil, connectable: true, tx: false))
+    }
+
     func testToneIsPlayable() throws {
         let player = try AVAudioPlayer(data: Tone.wav(frequency: 1100, duration: 0.07))
         XCTAssertEqual(player.duration, 0.07, accuracy: 0.005)

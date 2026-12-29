@@ -77,14 +77,22 @@ final class BluetoothScanner: NSObject, ObservableObject {
         publish()
     }
 
-    /// Устройства Apple, у которых модель ещё не спрашивали, начиная с ближайших.
+    /// Безымянные и похожие на Apple устройства, у которых модель ещё не спрашивали, начиная с ближайших.
     var identifiable: [UUID] {
         devices
-            .filter { $0.isApple && $0.isConnectable && $0.model == .unknown && $0.isFresh() }
+            .filter { ($0.isApple || $0.name == nil) && $0.isConnectable && $0.model == .unknown && $0.isFresh() }
             .map(\.id)
     }
 
     // MARK: - Приём пакетов
+
+    /// iOS может скрывать от приложений данные производителя у техники Apple. Тогда остаётся
+    /// косвенный признак: имени нет, подключиться можно, а мощность передатчика указана.
+    static func looksLikeApple(name: String?, manufacturer: Data?, isConnectable: Bool, hasTxPower: Bool) -> Bool {
+        if let manufacturer { return Array(manufacturer.prefix(2)) == appleCompanyID }
+        if let name { return name.contains("iPhone") || name.contains("iPad") || name.contains("Mac") }
+        return isConnectable && hasTxPower
+    }
 
     func ingest(id: UUID, name: String?, rssi: Int, isApple: Bool, isConnectable: Bool, at time: Date = Date()) {
         guard SignalFilter.isValid(rssi) else { return }
@@ -174,13 +182,17 @@ extension BluetoothScanner: CBCentralManagerDelegate {
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         let manufacturer = advertisementData[CBAdvertisementDataManufacturerDataKey] as? Data
         let connectable = advertisementData[CBAdvertisementDataIsConnectable] as? NSNumber
+        let name = advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? peripheral.name
+        let isConnectable = connectable?.boolValue ?? false
         peripherals[peripheral.identifier] = peripheral
         ingest(
             id: peripheral.identifier,
-            name: advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? peripheral.name,
+            name: name,
             rssi: RSSI.intValue,
-            isApple: manufacturer.map { Array($0.prefix(2)) == Self.appleCompanyID } ?? false,
-            isConnectable: connectable?.boolValue ?? false
+            isApple: Self.looksLikeApple(
+                name: name, manufacturer: manufacturer, isConnectable: isConnectable,
+                hasTxPower: advertisementData[CBAdvertisementDataTxPowerLevelKey] != nil),
+            isConnectable: isConnectable
         )
     }
 

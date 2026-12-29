@@ -34,7 +34,7 @@ struct Device: Identifiable, Equatable {
     }
 
     var title: String {
-        name ?? modelTitle ?? (isApple ? "Устройство Apple" : "Без имени")
+        name ?? modelTitle ?? (isApple ? "Похоже на Apple" : "Без имени")
     }
 
     var icon: String {
